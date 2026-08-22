@@ -61,6 +61,30 @@ def test_same_stock_does_not_notify_twice(monkeypatch, tmp_path):
     assert len(second.messages) == 0
 
 
+def test_adding_fruit_to_watchlist_notifies_even_if_stock_unchanged(
+    monkeypatch, tmp_path
+):
+    state_path = tmp_path / "state.json"
+
+    monkeypatch.setattr(config, "WATCHLIST", {"Dragon"})
+    monkeypatch.setattr(
+        "src.main.fetch_stock_page", lambda: _fake_page("Rocket, Smoke, Kitsune")
+    )
+    first = FakeNotifier()
+    run_check(notifier=first, state_path=state_path)
+    assert first.messages == []
+
+    monkeypatch.setattr(config, "WATCHLIST", {"Dragon", "Kitsune"})
+    monkeypatch.setattr(
+        "src.main.fetch_stock_page", lambda: _fake_page("Rocket, Smoke, Kitsune")
+    )
+    second = FakeNotifier()
+    run_check(notifier=second, state_path=state_path)
+
+    assert len(second.messages) == 1
+    assert "Kitsune" in second.messages[0]
+
+
 def test_fruit_leaving_and_returning_notifies_again(monkeypatch, tmp_path):
     state_path = tmp_path / "state.json"
     monkeypatch.setattr(config, "WATCHLIST", {"Kitsune"})

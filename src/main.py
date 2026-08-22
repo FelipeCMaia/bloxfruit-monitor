@@ -88,7 +88,7 @@ def run_check(
 
     watchlist_keys = {normalize(name) for name in config.WATCHLIST}
 
-    for fruit in added:
+    for fruit in current_stock:
         key = normalize(fruit)
         if key in watchlist_keys and key not in notified_keys:
             logger.info("Fruta desejada encontrada: %s", fruit)
