@@ -19,21 +19,10 @@ class _FakeNotifier:
 
 def _valid_payload():
     return {
-        "query": {
-            "pages": {
-                "17665": {
-                    "revisions": [
-                        {
-                            "revid": 999,
-                            "timestamp": "2026-08-22T00:00:00Z",
-                            "slots": {
-                                "main": {"*": "|Current = Kitsune, Dragon\n"}
-                            },
-                        }
-                    ]
-                }
-            }
-        }
+        "normal": [{"name": "Kitsune", "price": 1, "robuxPrice": 1, "type": "Beast"}],
+        "mirage": [{"name": "Dragon", "price": 1, "robuxPrice": 1, "type": "Beast"}],
+        "normalResetsAtEpochSecond": 999,
+        "mirageResetsAtEpochSecond": 999,
     }
 
 
@@ -66,7 +55,8 @@ def test_fetch_retries_after_transient_network_error(monkeypatch):
 
     page = fetch_stock_page()
     assert calls["count"] == 2
-    assert page.revision_id == 999
+    assert page.normal_resets_at == 999
+    assert page.normal == ["Kitsune"]
 
 
 def test_fetch_raises_after_exhausting_retries(monkeypatch):
@@ -102,7 +92,7 @@ def test_malformed_response_is_not_retried(monkeypatch):
 
     def malformed(request, timeout):
         calls["count"] += 1
-        return _FakeResponse({"query": {"pages": {}}})
+        return _FakeResponse({"normal": [{"price": 1}], "mirage": []})
 
     monkeypatch.setattr("urllib.request.urlopen", malformed)
 
@@ -128,9 +118,10 @@ def test_empty_current_stock_does_not_overwrite_previous_state(monkeypatch, tmp_
     monkeypatch.setattr(
         "src.main.fetch_stock_page",
         lambda: StockPage(
-            wikitext="|Current = Rocket, Smoke\n",
-            revision_id=1,
-            timestamp="2026-08-22T00:00:00Z",
+            normal=["Rocket", "Smoke"],
+            mirage=[],
+            normal_resets_at=1,
+            mirage_resets_at=1,
         ),
     )
     run_check(notifier=_FakeNotifier(), state_path=state_path)
@@ -139,11 +130,7 @@ def test_empty_current_stock_does_not_overwrite_previous_state(monkeypatch, tmp_
 
     monkeypatch.setattr(
         "src.main.fetch_stock_page",
-        lambda: StockPage(
-            wikitext="|Current = \n",
-            revision_id=2,
-            timestamp="2026-08-22T00:05:00Z",
-        ),
+        lambda: StockPage(normal=[], mirage=[], normal_resets_at=2, mirage_resets_at=2),
     )
     run_check(notifier=_FakeNotifier(), state_path=state_path)
 

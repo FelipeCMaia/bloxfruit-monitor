@@ -15,14 +15,15 @@ RETRY_BACKOFF_SECONDS = 2
 
 
 class StockFetchError(Exception):
-    """Falha ao consultar a Fandom (rede, HTTP ou resposta inesperada)."""
+    """Falha ao consultar a API de stock da Fandom (rede, HTTP ou resposta inesperada)."""
 
 
 @dataclass
 class StockPage:
-    wikitext: str
-    revision_id: int
-    timestamp: str
+    normal: list[str]
+    mirage: list[str]
+    normal_resets_at: Optional[int] = None
+    mirage_resets_at: Optional[int] = None
 
 
 def _request_once(timeout: int) -> dict:
@@ -38,6 +39,10 @@ def _request_once(timeout: int) -> dict:
         raise StockFetchError(f"Falha de rede ao consultar a Fandom: {exc}") from exc
     except json.JSONDecodeError as exc:
         raise StockFetchError(f"Resposta invalida da Fandom: {exc}") from exc
+
+
+def _extract_names(entries) -> list[str]:
+    return [entry["name"] for entry in entries]
 
 
 def fetch_stock_page(
@@ -63,17 +68,16 @@ def fetch_stock_page(
         raise last_error
 
     try:
-        pages = payload["query"]["pages"]
-        page = next(iter(pages.values()))
-        revision = page["revisions"][0]
-        wikitext = revision["slots"]["main"]["*"]
-    except (KeyError, StopIteration, IndexError, TypeError) as exc:
+        normal = _extract_names(payload["normal"])
+        mirage = _extract_names(payload["mirage"])
+    except (KeyError, TypeError) as exc:
         raise StockFetchError(
             f"Formato inesperado na resposta da Fandom: {exc}"
         ) from exc
 
     return StockPage(
-        wikitext=wikitext,
-        revision_id=revision["revid"],
-        timestamp=revision["timestamp"],
+        normal=normal,
+        mirage=mirage,
+        normal_resets_at=payload.get("normalResetsAtEpochSecond"),
+        mirage_resets_at=payload.get("mirageResetsAtEpochSecond"),
     )

@@ -11,10 +11,14 @@ class FakeNotifier:
         self.messages.append(message)
 
 
-def _fake_page(current_line: str, revision_id: int = 1) -> StockPage:
-    wikitext = f"{{{{Stock/Main\n|Current = {current_line}\n}}}}"
+def _fake_page(normal_line: str, mirage_line: str = "") -> StockPage:
+    normal = [name.strip() for name in normal_line.split(",") if name.strip()]
+    mirage = [name.strip() for name in mirage_line.split(",") if name.strip()]
     return StockPage(
-        wikitext=wikitext, revision_id=revision_id, timestamp="2026-08-22T00:00:00Z"
+        normal=normal,
+        mirage=mirage,
+        normal_resets_at=1,
+        mirage_resets_at=1,
     )
 
 
@@ -105,3 +109,34 @@ def test_fruit_leaving_and_returning_notifies_again(monkeypatch, tmp_path):
     third = FakeNotifier()
     run_check(notifier=third, state_path=state_path)
     assert len(third.messages) == 1
+
+
+def test_fruit_only_in_mirage_dealer_triggers_notification(monkeypatch, tmp_path):
+    state_path = tmp_path / "state.json"
+    monkeypatch.setattr(config, "WATCHLIST", {"Buddha"})
+    monkeypatch.setattr(
+        "src.main.fetch_stock_page",
+        lambda: _fake_page("Rocket, Smoke", "Blade, Buddha"),
+    )
+
+    notifier = FakeNotifier()
+    run_check(notifier=notifier, state_path=state_path)
+
+    assert len(notifier.messages) == 1
+    assert "Buddha" in notifier.messages[0]
+    assert "Mirage" in notifier.messages[0]
+
+
+def test_fruit_in_both_dealers_is_not_duplicated_in_stock_list(monkeypatch, tmp_path):
+    state_path = tmp_path / "state.json"
+    monkeypatch.setattr(config, "WATCHLIST", {"Rocket"})
+    monkeypatch.setattr(
+        "src.main.fetch_stock_page",
+        lambda: _fake_page("Rocket, Smoke", "Rocket, Blade"),
+    )
+
+    notifier = FakeNotifier()
+    run_check(notifier=notifier, state_path=state_path)
+
+    assert len(notifier.messages) == 1
+    assert notifier.messages[0].count("Rocket") == 2

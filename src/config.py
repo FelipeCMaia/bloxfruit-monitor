@@ -31,13 +31,7 @@ WATCHLIST: set[str] = _load_watchlist()
 
 SOURCE_URL = _env(
     "SOURCE_URL",
-    "https://blox-fruits.fandom.com/api.php"
-    "?action=query"
-    "&titles=Blox_Fruits_%22Stock%22"
-    "&prop=revisions"
-    "&rvprop=content|ids|timestamp"
-    "&rvslots=main"
-    "&format=json",
+    "https://services.fandom.com/sidekicks/blox-fruits/stock",
 )
 
 USER_AGENT = _env(
